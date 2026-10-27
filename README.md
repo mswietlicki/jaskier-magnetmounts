@@ -3,6 +3,8 @@
 Three parametric OpenSCAD designs for the 12 V [BR-20/15 holding electromagnet](#electromagnet)
 (20 mm diameter, 15 mm long, M3 thread in the back, lead exiting from the side).
 Open a `.scad` file in OpenSCAD and use the Customizer panel to tweak sizes.
+Each design also has a [no power version](#no-power-version-static-magnet) for a
+20 x 3 mm static disc magnet with an M3 hole: same wall mounting, no wiring.
 
 | Corner mount (doors) | Low profile corner mount (doors) | Flat drawer mount (drawers) |
 |---|---|---|
@@ -18,7 +20,9 @@ is the magnet and the red rod is its lead.
 | `drawer_mount.scad` | Drawers: screws flat onto the cabinet side panel, nothing taller than the magnet | 30 mm wide, 20 mm tall, 49 mm deep |
 
 Ready-to-print STLs: `corner_mount.stl`, `corner_mount_lowprofile.stl`,
-`drawer_mount_left.stl`, `drawer_mount_right.stl`.
+`drawer_mount_left.stl`, `drawer_mount_right.stl`, and the no power versions
+`corner_mount_static.stl`, `corner_mount_lowprofile_static.stl`,
+`drawer_mount_static_left.stl`, `drawer_mount_static_right.stl`.
 
 ## Electromagnet
 
@@ -101,6 +105,44 @@ height and thread size before you buy.
 4. Fit the steel striker plate on the door or drawer so it lands flat on the
    magnet face. Any air gap costs most of the holding force.
 
+## No power version (static magnet)
+
+| Corner mount | Low profile corner mount | Flat drawer mount |
+|---|---|---|
+| ![Static corner mount with ghost disc magnet, screw and nut](preview_corner_mount_static.png) | ![Static low profile corner mount with ghost disc magnet, screw and nut](preview_corner_mount_lowprofile_static.png) | ![Static flat drawer mount with ghost disc magnet, screw and nut](preview_drawer_mount_static.png) |
+| ![Static corner mount, back: hex pocket for the M3 nut](preview_corner_mount_static_rear.png) | ![Static low profile corner mount, back: hex pocket between the tabs](preview_corner_mount_lowprofile_static_rear.png) | ![Static flat drawer mount, back: hex pocket next to the tab](preview_drawer_mount_static_rear.png) |
+
+Set `magnet = "static"` in any of the three files to build it for a
+20 x 3 mm neodymium disc with an M3 countersunk hole in the middle instead of
+the electromagnet. There is no wiring or switch: the door or drawer is held
+whenever it touches the magnet. The STLs above are this setting with all
+other parameters at their defaults.
+
+* The outline, flanges, tabs and wood screw holes are the same as in the
+  electromagnet version, and the disc face sits in the same place (1 mm proud
+  of the mount front). A static mount fits the screw holes of an
+  electromagnet mount and uses the same striker plate.
+* The disc sits in a 2 mm deep recess. An M3 countersunk screw goes through
+  the disc and the body into an M3 nut in a hex pocket that opens at the back.
+* The room the 15 mm electromagnet used is now solid, and there is no cable
+  slot, channel or groove. On the drawer mount the two cradles and the back
+  plate become one block.
+* Default screw is an M3x12 countersunk (ISO 10642 / DIN 7991). Its tip ends
+  0.5 mm past the nut. Any length from 8 to 18 mm fits: set `disc_screw_len`
+  and the nut pocket moves with it. Outside that range OpenSCAD stops with an
+  error.
+* Get the countersunk kind of disc. The screw head has to end flush with or
+  below the magnet face, or it holds the striker plate off the magnet.
+
+Assembly:
+
+1. Push an M3 nut into the hex pocket from the back with a small screwdriver
+   until it stops. The pocket is snug, so the nut stays in.
+2. Put the disc in the recess, countersink facing out, and screw it to the
+   nut. Stop when it is snug: neodymium discs crack if you overtighten them.
+3. Screw the mount to the cabinet and fit the striker plate as for the
+   electromagnet version.
+
 ## Printing
 
 * `part = "print"` (default) already lays each part in its print orientation:
@@ -117,6 +159,10 @@ height and thread size before you buy.
   sit under the pocket roof that needs support anyway.
 * `fit` controls the pocket clearance: 0.3 mm is a light press fit on most
   printers, raise it to 0.4 if the magnet will not slide in.
+* The static versions print in the same orientations. The low profile one
+  then bridges the 20.6 mm recess floor 2 mm above the bed instead of the
+  pocket bottom. On the drawer mount the hex pocket runs sideways with a flat
+  side on top, a 3.3 mm bridge.
 
 ## PrusaSlicer profile (Prusa CORE One / One+, 0.4 HF nozzle, PETG)
 
@@ -154,9 +200,13 @@ perimeter speeds (better layer bonding), 0.2 mm elephant foot compensation
 
 | Parameter | Default | Meaning |
 |---|---|---|
+| `magnet` | "electro" | "static" builds the no power version for a disc magnet |
 | `magnet_d`, `magnet_h` | 20, 15 | magnet body |
-| `fit` | 0.3 | radial clearance of the pocket |
-| `rear_screw_d` | 3.4 | rear screw through hole (4.5 for the M4 magnet) |
+| `disc_d`, `disc_t` | 20, 3 | static disc magnet |
+| `disc_screw_len` | 12 | M3 countersunk screw length, sets how deep the nut sits |
+| `nut_fit` | 0.2 | clearance of the hex nut pocket |
+| `fit` | 0.3 | radial clearance of the pocket / disc recess |
+| `rear_screw_d` | 3.4 | rear screw through hole (4.5 for the M4 magnet), also the static screw hole |
 | `face_protrusion` | 1 | magnet face sticks out past the mount front |
 | `cable_d` | 4 | slot / channel / groove width for the lead + heat shrink |
 | `wall_gap` (drawer) | 7 | bend room between magnet and wall |

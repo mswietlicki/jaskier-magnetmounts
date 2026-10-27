@@ -20,10 +20,18 @@
 //
 //  Default = wall on the LEFT of the magnet when viewed from the front
 //  (as in the photo). Set mirror_for_right_wall = true for the other side.
+//
+//  magnet = "static" builds the no power version for a 20 x 3 mm disc
+//  magnet with an M3 countersunk hole. Outline, tab and magnet face
+//  position stay the same, so it swaps in for the electromagnet one.
+//  Cradles and back plate become one solid block with a shallow recess
+//  for the disc, held by an M3 countersunk screw into a nut pressed into
+//  a hex pocket from the back. No cable channel, notch or groove.
 // =====================================================================
 
 /* [Output] */
 part = "print";                 // ["model", "print"]  print = lying on its flat side, no supports
+magnet = "electro";             // ["electro", "static"]  electro = BR-20/15 electromagnet, static = 20 x 3 mm disc magnet, no power
 mirror_for_right_wall = false;  // true -> mount for the right-hand cabinet wall
 show_magnet = false;            // ghost magnet + lead for preview (model view only)
 
@@ -34,6 +42,14 @@ fit = 0.3;                      // radial clearance of the cradle
 face_protrusion = 1;            // magnet face sticks out past the mount front by this much
 rear_screw_d = 3.4;             // through hole for the M3 screw in the back of the magnet
 cable_from_back = 3.5;          // where the lead leaves the body, measured from the magnet back face
+
+/* [Static magnet - 20 x 3 mm disc, M3 countersunk hole] */
+disc_d = 20;                    // disc diameter
+disc_t = 3;                     // disc thickness
+disc_screw_len = 12;            // M3 countersunk screw through the disc, length incl. head
+nut_af = 5.5;                   // M3 nut across flats
+nut_h = 2.4;                    // M3 nut height
+nut_fit = 0.2;                  // clearance of the hex pocket (small, so the nut stays in)
 
 /* [Cable] */
 cable_d = 4;                    // notch / groove width (lead + heat shrink)
@@ -68,8 +84,19 @@ x_far     = cx + Rp + side_t;                      // overall width
 screw_z   = R - wood_screw_head_d / 2 - 0.5;       // screws above/below the cable groove
 eps = 0.01;
 
+// static magnet (magnet face at Y = 0)
+is_static = magnet == "static";
+nut_from_face = disc_screw_len - nut_h - 0.5;      // screw tip ends 0.5 mm past the nut
+nut_y = nut_from_face;                             // nut front face
+screw_range = [disc_t + 2 + nut_h + 0.5, y_tab + 0.5];  // >= 2 mm behind the disc, nut inside the block
+
+assert(!is_static || (disc_screw_len >= screw_range[0] && disc_screw_len <= screw_range[1]),
+       str("disc_screw_len must be between ", screw_range[0], " and ", screw_range[1], " mm"));
+
 echo(str("Drawer mount: ", x_far, " wide, ", magnet_d, " tall, ", y_tab + tab_len, " deep. ",
-         "Rear M3 screw must be ", back_t, " mm + thread depth long."));
+         is_static ? str("Disc magnet: M3x", disc_screw_len, " countersunk screw (", screw_range[0], " to ",
+                         screw_range[1], " mm fit) and an M3 nut pressed in from the back.")
+                   : str("Rear M3 screw must be ", back_t, " mm + thread depth long.")));
 
 // ---------------------------------------------------------------- helpers
 // Countersunk hole, head at origin, shank going down -Z through length l.
@@ -90,6 +117,7 @@ module fillet2d(r) { difference() { translate([-eps, -eps]) square(r + eps); tra
 module wall_cradle() { slab(0, wall_gap + bite, y_front, y_back); }          // wall side, split by the cable channel
 module far_cradle()  { slab(cx + Rp - bite, x_far, y_front, y_back); }       // drawer side, full length
 module back_plate()  { slab(0, x_far, y_back, y_tab); }
+module block()       { slab(0, x_far, y_front, y_tab); }                    // static magnet: replaces cradles + back plate
 
 module tab() {                                                                // along the wall, behind the back plate
     rr = 4;
@@ -119,6 +147,11 @@ module wall_channel() { translate([-1, y_front - 1, -cable_d / 2]) cube([wall_ga
 module back_notch() { translate([-1, y_back - 1, -cable_d / 2]) cube([cable_d + 2, back_t + 2, cable_d]); }
 module tab_groove() { translate([-1, y_tab - 1, -cable_d / 2]) cube([groove_depth + 1, tab_len + 2, cable_d]); }
 
+// static magnet: shallow recess for the disc, screw hole, hex pocket for the nut open to the back
+module disc_recess() { rotate([-90, 0, 0]) translate([cx, 0, y_front - 1]) cylinder(r = disc_d / 2 + fit, h = disc_t - y_front + 1); }
+module screw_hole()  { rotate([-90, 0, 0]) translate([cx, 0, 0]) cylinder(d = rear_screw_d, h = y_tab + 1); }
+module nut_pocket()  { rotate([-90, 0, 0]) translate([cx, 0, nut_y]) cylinder(d = (nut_af + nut_fit) * 2 / sqrt(3), h = y_tab - nut_y + 1, $fn = 6); }
+
 module tab_screws() {
     for (p = [[y_tab + 7, screw_z], [y_tab + tab_len - 7, -screw_z]])
         translate([tab_t, p[0], p[1]]) rotate([0, 90, 0])
@@ -127,12 +160,14 @@ module tab_screws() {
 
 module drawer_mount() {
     difference() {
-        union() { wall_cradle(); far_cradle(); back_plate(); tab(); fillets(); }
-        pocket();
-        rear_hole();
-        wall_channel();
-        back_notch();
-        tab_groove();
+        union() {
+            if (is_static) block();
+            else { wall_cradle(); far_cradle(); back_plate(); }
+            tab();
+            fillets();                                  // the cradle ones end up inside the static block
+        }
+        if (is_static) { disc_recess(); screw_hole(); nut_pocket(); }
+        else { pocket(); rear_hole(); wall_channel(); back_notch(); tab_groove(); }
         tab_screws();
     }
 }
@@ -150,12 +185,28 @@ module ghost() {
     }
 }
 
+// Disc magnet with its screw and nut, magnet face at the origin, axis along +Y.
+module ghost_disc() {
+    rotate([-90, 0, 0]) {
+        %color("silver", 0.5) cylinder(d = disc_d, h = disc_t);
+        %color("dimgray", 0.8) {
+            cylinder(d1 = 6, d2 = 3, h = 1.5);       // countersunk head, flush with the magnet face
+            cylinder(d = 3, h = disc_screw_len);
+            translate([0, 0, nut_from_face]) cylinder(d = nut_af * 2 / sqrt(3), h = nut_h, $fn = 6);
+        }
+    }
+}
+
 // ---------------------------------------------------------------- output
 module oriented() { mirror([mirror_for_right_wall ? 1 : 0, 0, 0]) children(); }
 
 if (part == "model") {
-    oriented() { drawer_mount(); if (show_magnet) ghost(); }
+    oriented() {
+        drawer_mount();
+        if (show_magnet) { if (is_static) translate([cx, 0, 0]) ghost_disc(); else ghost(); }
+    }
 } else {
     // lying on its flat side: every feature is a vertical wall or a <= 45 deg curve
+    // (static: plus a 3.3 mm bridge over the nut pocket)
     translate([0, 0, R]) oriented() drawer_mount();
 }

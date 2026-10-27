@@ -13,10 +13,18 @@
 //
 //  The part is symmetric about the X=Z diagonal, so ONE part fits all
 //  four corners of a door opening (just rotate it).
+//
+//  magnet = "static" builds the no power version for a 20 x 3 mm disc
+//  magnet with an M3 countersunk hole. Body, flanges and magnet face
+//  position stay the same, so it swaps in for the electromagnet one.
+//  The disc sits in a shallow recess and is held by an M3 countersunk
+//  screw through the body into a nut pressed into a hex pocket from the
+//  back. No cable slot.
 // =====================================================================
 
 /* [Output] */
 part = "print";          // ["model", "print"]  model = installed orientation, print = back face on bed
+magnet = "electro";      // ["electro", "static"]  electro = BR-20/15 electromagnet, static = 20 x 3 mm disc magnet, no power
 show_magnet = false;     // ghost magnet for preview (model view only)
 
 /* [Magnet - BR-20/15] */
@@ -25,6 +33,14 @@ magnet_h = 15;           // body length
 fit = 0.3;               // radial clearance of the pocket (0.2 snug .. 0.4 loose)
 face_protrusion = 1;     // magnet face sticks out past the mount front by this much
 rear_screw_d = 3.4;      // through hole for the M3 screw in the back of the magnet
+
+/* [Static magnet - 20 x 3 mm disc, M3 countersunk hole] */
+disc_d = 20;             // disc diameter
+disc_t = 3;              // disc thickness
+disc_screw_len = 12;     // M3 countersunk screw through the disc, length incl. head
+nut_af = 5.5;            // M3 nut across flats
+nut_h = 2.4;             // M3 nut height
+nut_fit = 0.2;           // clearance of the hex pocket (small, so the nut stays in)
 
 /* [Cable] */
 cable_d = 4;             // width of the cable slot (lead + heat shrink)
@@ -57,8 +73,20 @@ x_end = cx + Ro + flange_len;              // shelf flange end
 z_end = cz + Ro + flange_len;              // wall flange end
 eps = 0.01;
 
+// static magnet
+is_static = magnet == "static";
+disc_depth = disc_t - face_protrusion;                       // recess depth
+nut_from_face = disc_screw_len - nut_h - 0.5;                // screw tip ends 0.5 mm past the nut
+nut_y = nut_from_face - face_protrusion;                     // nut front face
+screw_range = [disc_t + 2 + nut_h + 0.5, depth + face_protrusion + 0.5];  // >= 2 mm behind the disc, nut inside the body
+
+assert(!is_static || (disc_screw_len >= screw_range[0] && disc_screw_len <= screw_range[1]),
+       str("disc_screw_len must be between ", screw_range[0], " and ", screw_range[1], " mm"));
+
 echo(str("Corner mount: ", x_end, " x ", z_end, " mm footprint, ", depth, " mm deep. ",
-         "Rear M3 screw must be ", back_t, " mm + thread depth long."));
+         is_static ? str("Disc magnet: M3x", disc_screw_len, " countersunk screw (", screw_range[0], " to ",
+                         screw_range[1], " mm fit) and an M3 nut pressed in from the back.")
+                   : str("Rear M3 screw must be ", back_t, " mm + thread depth long.")));
 
 // ---------------------------------------------------------------- helpers
 // Countersunk hole, head at origin, shank going down -Z through length l.
@@ -120,12 +148,16 @@ module pocket()      { rotate([-90, 0, 0]) translate([cx, -cz, -1]) cylinder(r =
 module rear_hole()   { rotate([-90, 0, 0]) translate([cx, -cz, -1]) cylinder(d = rear_screw_d, h = depth + 2); }
 module cable_slot()  { rotate([90, 0, 0]) mirror([0, 0, 1]) translate([0, 0, -1]) linear_extrude(depth + 2) cable_slot_profile(); }
 
+// static magnet: shallow recess for the disc, hex pocket for the nut open to the back
+module disc_recess() { rotate([-90, 0, 0]) translate([cx, -cz, -1]) cylinder(r = disc_d / 2 + fit, h = disc_depth + 1); }
+module nut_pocket()  { rotate([-90, 0, 0]) translate([cx, -cz, nut_y]) cylinder(d = (nut_af + nut_fit) * 2 / sqrt(3), h = depth - nut_y + 1, $fn = 6); }
+
 module corner_mount() {
     difference() {
         union() { body(); shelf_flange(); wall_flange(); }
-        pocket();
+        if (is_static) { disc_recess(); nut_pocket(); }
+        else           { pocket(); cable_slot(); }
         rear_hole();
-        cable_slot();
         // shelf flange screw: head on top, screw goes down into the shelf
         translate([x_end - flange_len / 2, depth / 2, flange_t])
             csk_hole(wood_screw_d, wood_screw_head_d, flange_t);
@@ -143,10 +175,25 @@ module ghost_magnet() {
         rotate([0, -135, 0]) cylinder(d = 3.5, h = R + 6);
 }
 
+// Disc magnet with its screw and nut, magnet face at the origin, axis along +Y.
+module ghost_disc() {
+    rotate([-90, 0, 0]) {
+        %color("silver", 0.5) cylinder(d = disc_d, h = disc_t);
+        %color("dimgray", 0.8) {
+            cylinder(d1 = 6, d2 = 3, h = 1.5);       // countersunk head, flush with the magnet face
+            cylinder(d = 3, h = disc_screw_len);
+            translate([0, 0, nut_from_face]) cylinder(d = nut_af * 2 / sqrt(3), h = nut_h, $fn = 6);
+        }
+    }
+}
+
 // ---------------------------------------------------------------- output
 if (part == "model") {
     corner_mount();
-    if (show_magnet) ghost_magnet();
+    if (show_magnet) {
+        if (is_static) translate([cx, -face_protrusion, cz]) ghost_disc();
+        else ghost_magnet();
+    }
 } else {
     // back face down on the bed, pocket opening up: no supports needed
     translate([0, 0, depth]) rotate([-90, 0, 0]) corner_mount();
